@@ -1,0 +1,8 @@
+*
+!pyproject.toml
+!uv.lock
+!README.md
+!package.json
+!package-lock.json
+!src
+**/__pycache__

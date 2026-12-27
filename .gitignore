@@ -1,0 +1,19 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+.env*
+!.env.example
+.claude/settings.local.json
+
+node_modules/
+
+# Benchmark records: transcripts contain Notion content
+results/

@@ -1,0 +1,78 @@
+# Each key goes to one container only. Don't run `docker compose config` without
+# `--no-interpolate`: it prints the keys. Start runs with ./run.sh.
+
+x-shell: &shell
+  build: { context: ., target: shell }
+  init: true
+  cap_drop: [ALL]
+  # For running commands as another user, stopping them and deleting their files
+  cap_add: [SETUID, SETGID, KILL, DAC_OVERRIDE, FOWNER]
+  security_opt: ["no-new-privileges:true"]
+  mem_limit: 512m
+  pids_limit: 256
+  healthcheck: &health
+    test: [CMD, python, -c, "import urllib.request as u; u.urlopen('http://localhost:8000')"]
+    interval: 2s
+    timeout: 5s
+    retries: 15
+
+services:
+  gateway:
+    build: { context: ., target: gateway }
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      NOTION_TOKEN: ${NOTION_TOKEN:?is missing from .env}
+      NOTION_UPSTREAM: ${NOTION_UPSTREAM:-https://api.notion.com}
+    networks: [default, bash, cli]
+    healthcheck:
+      <<: *health
+      test: [CMD, python, -c, "import urllib.request as u; u.urlopen('http://localhost:8080/health')"]
+
+  # Only the bash and cli shells can reach Notion, and only through the gateway.
+  shell-mcp:
+    <<: *shell
+    environment: &shell-env { SHELL_USER: agent, SHELL_DIR: /work, SHELL_TMP: /tmp, HOME: /work }
+    networks: [mcp]
+  shell-code:
+    <<: *shell
+    environment: *shell-env
+    networks: [code]
+  shell-bash:
+    <<: *shell
+    environment: { <<: *shell-env, NOTION_URL: "http://gateway:8080/v1" }
+    networks: [bash]
+  shell-cli:
+    <<: *shell
+    environment:
+      <<: *shell-env
+      NOTION_API_BASE_URL: http://gateway:8080
+      NOTION_API_TOKEN: added-by-the-gateway
+      NOTION_API_VERSION: "2026-12-01" # or ntn looks it up online, which it can't reach
+    networks: [cli]
+
+  runner:
+    profiles: [run]
+    build: { context: ., target: runner }
+    init: true
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      HOME: /tmp
+      NVIDIA_API_KEY: ${NVIDIA_API_KEY:?is missing from .env}
+      NVIDIA_BASE_URL: ${NVIDIA_BASE_URL:-https://integrate.api.nvidia.com/v1}
+      NVIDIA_USAGE_TELEMETRY_ENABLED: "false"
+      LANGSMITH_API_KEY: ${LANGSMITH_API_KEY:-}
+      LANGSMITH_ENDPOINT: ${LANGSMITH_ENDPOINT:-https://api.smith.langchain.com}
+      LANGSMITH_TRACING: "false" # the benchmark adds its own, with keys masked
+      GIT_COMMIT: ${GIT_COMMIT:-}
+    volumes: ["./results:/app/results"]
+    networks: [default, mcp, code, bash, cli]
+
+networks:
+  mcp: { internal: true }
+  code: { internal: true }
+  bash: { internal: true }
+  cli: { internal: true }
