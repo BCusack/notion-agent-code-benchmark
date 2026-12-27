@@ -100,6 +100,8 @@ For `bash`, `cli` and `code`, tell the agent to read the text itself when wordin
 - NVIDIA's free endpoint has no price per token, so tokens stand in for cost.
 - The local MCP server is no longer maintained by Notion. Its hosted one may do better.
 
+**Docker images:** these runs used Debian-based images. The repo now uses Wolfi, a smaller base with newer tools such as `curl` and `jq`, and no `perl`. The benchmark hasn't been repeated on it.
+
 ## If this goes further
 
 1. Give the tools only to the subagent, then repeat the large task. That would answer the subagent question.
